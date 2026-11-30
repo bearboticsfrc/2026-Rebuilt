@@ -1,11 +1,15 @@
 package frc.robot.epilogue;
 
-import edu.wpi.first.epilogue.CustomLoggerFor;
-import edu.wpi.first.epilogue.logging.ClassSpecificLogger;
-import edu.wpi.first.epilogue.logging.EpilogueBackend;
-import edu.wpi.first.math.geometry.Pose2d;
 import java.util.Map;
+import org.wpilib.epilogue.CustomLoggerFor;
+import org.wpilib.epilogue.logging.ClassSpecificLogger;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.telemetry.TelemetryTable;
 
+// Keep @SuppressWarnings ABOVE @CustomLoggerFor: the 2027 alpha-8 Epilogue processor reads the
+// "value" of every class annotation, so a later @SuppressWarnings overwrites the logger target
+// and crashes the build with a ClassCastException.
+@SuppressWarnings({"rawtypes", "unchecked"})
 @CustomLoggerFor(Map.class)
 public class MapLogger extends ClassSpecificLogger<Map> {
   public MapLogger() {
@@ -13,9 +17,9 @@ public class MapLogger extends ClassSpecificLogger<Map> {
   }
 
   @Override
-  public void update(EpilogueBackend backend, Map map) {
+  protected void update(TelemetryTable table, Map map) {
     for (Map.Entry<String, Pose2d> entry : ((Map<String, Pose2d>) map).entrySet()) {
-      backend.log(entry.getKey(), entry.getValue(), Pose2d.struct);
+      table.log(entry.getKey(), entry.getValue(), Pose2d.struct);
     }
   }
 }

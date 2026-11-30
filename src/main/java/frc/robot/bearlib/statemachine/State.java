@@ -1,10 +1,10 @@
 package frc.robot.bearlib.statemachine;
 
-import edu.wpi.first.wpilibj2.command.Command;
 import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import lombok.Getter;
+import org.wpilib.command2.Command;
 
 /** A defined state for subsytems/motors on the robot. */
 public class State {

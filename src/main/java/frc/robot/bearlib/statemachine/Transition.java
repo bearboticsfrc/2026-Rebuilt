@@ -7,7 +7,6 @@ import java.util.function.BooleanSupplier;
  * condition.
  *
  * <blockquote>
- *
  * <b>Notice:</b> For a proper functioning state machine, the {@code
  * origin.to(goal).condition(condition)}usage must be used
  */
@@ -45,7 +44,6 @@ public class Transition {
    * Used for a clean approach to add a {@link Transition} to a {@link State}.
    *
    * <blockquote>
-   *
    * <b>Notice:</b> For a state transition to "automatically" occur, leave off a .withEnd()
    * condition.
    *

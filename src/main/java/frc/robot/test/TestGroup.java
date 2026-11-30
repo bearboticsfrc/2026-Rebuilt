@@ -1,9 +1,9 @@
 package frc.robot.test;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import java.util.List;
 import java.util.function.Function;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 
 public class TestGroup implements SelfTestable {
 

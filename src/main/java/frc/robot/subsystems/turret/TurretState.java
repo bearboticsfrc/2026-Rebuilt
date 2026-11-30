@@ -1,7 +1,7 @@
 package frc.robot.subsystems.turret;
 
-import static edu.wpi.first.units.Units.Degrees;
-import static edu.wpi.first.units.Units.Radians;
+import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.Radians;
 
 import frc.robot.bearlib.statemachine.State;
 import frc.robot.bearlib.statemachine.StateMachineBase;

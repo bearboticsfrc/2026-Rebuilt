@@ -1,7 +1,8 @@
 package frc.robot.rebuilt;
 
-import edu.wpi.first.wpilibj2.command.button.CommandGenericHID;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
+import org.wpilib.command2.button.CommandGenericHID;
+import org.wpilib.command2.button.Trigger;
+import org.wpilib.driverstation.POVDirection;
 
 public class Copilot {
 
@@ -73,40 +74,8 @@ public class Copilot {
 
   private static CommandGenericHID copilot = new CommandGenericHID(2);
 
-  public static Trigger turret0Degrees() {
-    return copilot.pov(POV.getAngle(POV.TURRET_0));
-  }
-
-  public static Trigger turret45Degrees() {
-    return copilot.pov(POV.getAngle(POV.TURRET_45));
-  }
-
-  public static Trigger turret90Degrees() {
-    return copilot.pov(POV.getAngle(POV.TURRET_90));
-  }
-
-  public static Trigger turret135Degrees() {
-    return copilot.pov(POV.getAngle(POV.TURRET_135));
-  }
-
-  public static Trigger turret180Degrees() {
-    return copilot.pov(POV.getAngle(POV.TURRET_180));
-  }
-
-  public static Trigger turret225Degrees() {
-    return copilot.pov(POV.getAngle(POV.TURRET_225));
-  }
-
-  public static Trigger turret270Degrees() {
-    return copilot.pov(POV.getAngle(POV.TURRET_270));
-  }
-
-  public static Trigger turret315Degrees() {
-    return copilot.pov(POV.getAngle(POV.TURRET_315));
-  }
-
   public static Trigger turretIdle() {
-    return copilot.pov(POV.getAngle(POV.TURRET_IDLE));
+    return copilot.pov(POVDirection.UP);
   }
 
   public static Trigger rollerIdle() {

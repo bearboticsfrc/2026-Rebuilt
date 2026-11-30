@@ -7,8 +7,8 @@
 
 package frc.robot.bearlib.util;
 
-import edu.wpi.first.networktables.DoubleEntry;
-import edu.wpi.first.networktables.NetworkTableInstance;
+import org.wpilib.networktables.DoubleEntry;
+import org.wpilib.networktables.NetworkTableInstance;
 
 /** Manages a number value published to the root table of NT. */
 public class NetworkNumber {

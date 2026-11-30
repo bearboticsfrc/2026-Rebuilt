@@ -1,10 +1,10 @@
 package frc.robot.subsystems.turret;
 
-import static edu.wpi.first.units.Units.Degrees;
-import static edu.wpi.first.units.Units.RadiansPerSecond;
-import static edu.wpi.first.units.Units.Rotations;
-import static edu.wpi.first.units.Units.RotationsPerSecond;
-import static edu.wpi.first.units.Units.Volts;
+import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.RadiansPerSecond;
+import static org.wpilib.units.Units.Rotations;
+import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.Volts;
 
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
@@ -12,20 +12,6 @@ import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.sim.ChassisReference;
-import edu.wpi.first.epilogue.Logged;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.networktables.NTSendable;
-import edu.wpi.first.networktables.NTSendableBuilder;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Voltage;
-import edu.wpi.first.wpilibj.simulation.DCMotorSim;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.Robot;
 import frc.robot.RobotState;
 import frc.robot.bearlib.Mechanism;
@@ -36,8 +22,23 @@ import frc.robot.test.SelfTestable;
 import java.util.function.Supplier;
 import lombok.Getter;
 import lombok.Setter;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.simulation.DCMotorSim;
+import org.wpilib.tunable.ComplexTunable;
+import org.wpilib.tunable.TunableTable;
+import org.wpilib.tunable.Tunables;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Voltage;
 
-public class Turret extends Mechanism implements NTSendable, SelfTestable {
+public class Turret extends Mechanism implements ComplexTunable, SelfTestable {
 
   private MotionMagicVoltage motionMagicVoltage = new MotionMagicVoltage(0);
   private PositionVoltage positionVoltage = new PositionVoltage(0);
@@ -115,6 +116,8 @@ public class Turret extends Mechanism implements NTSendable, SelfTestable {
           simulationInitKrakenX44(motor, gearRatio, 0.025, ChassisReference.Clockwise_Positive);
     }
 
+    Tunables.publish(getName(), this);
+
     System.out.println(getName() + " Subsystem Initialized");
   }
 
@@ -147,11 +150,12 @@ public class Turret extends Mechanism implements NTSendable, SelfTestable {
     }
   }
 
-  /*
-   * Initialize NT sendable.
-   */
+  /** Publishes the turret's tunable values under the "Turret" table. */
   @Override
-  public void initSendable(NTSendableBuilder builder) {}
+  public void publishTunable(TunableTable table) {
+    table.publishDouble(
+        "VelocityFeedforwardVolts", () -> kV.in(Volts), value -> kV = Volts.of(value));
+  }
 
   protected String getCurrentCommandName() {
     Command currentCommand = this.getCurrentCommand();
@@ -270,7 +274,10 @@ public class Turret extends Mechanism implements NTSendable, SelfTestable {
    */
   public Angle getAngleTo(Translation2d position) {
     return (AllianceFlipUtil.apply(
-            position.minus(RobotState.getInstance().getRobotPose().getTranslation()).getAngle())
+            position
+                .minus(RobotState.getInstance().getRobotPose().getTranslation())
+                .getAngle()
+                .get())
         .getMeasure()
         .minus(
             AllianceFlipUtil.apply(RobotState.getInstance().getRobotPose().getRotation())
@@ -283,7 +290,7 @@ public class Turret extends Mechanism implements NTSendable, SelfTestable {
     Transform2d targetTransform =
         new Transform2d(
             new Translation2d(RobotState.getInstance().getLookaheadDistanceToHub(), 0.0),
-            Rotation2d.kZero);
+            Rotation2d.ZERO);
 
     Pose2d turretPose =
         DynamicShootingCalculator.getInstance()
@@ -315,25 +322,23 @@ public class Turret extends Mechanism implements NTSendable, SelfTestable {
               var nt = NetworkTableInstance.getDefault();
               nt.getEntry(ntKey + "/message").setString("Running...");
               nt.getEntry(ntKey + "/passed").unpublish();
-              ;
             })
         .andThen(setAngle(() -> target, () -> RadiansPerSecond.of(0.1)))
         .withTimeout(2.0)
         .andThen(
-            runOnce(
-                () -> {
-                  selfTestPassed = isNearTarget(target);
-                  String result =
-                      (selfTestPassed ? "PASS" : "FAIL")
-                          + ": "
-                          + String.format("%.2f", getAngle().in(Degrees))
-                          + " Deg (target "
-                          + String.format("%.2f", target.in(Degrees))
-                          + " Deg)";
-                  var nt = NetworkTableInstance.getDefault();
-                  nt.getEntry(ntKey + "/passed").setBoolean(selfTestPassed);
-                  nt.getEntry(ntKey + "/message").setString(result);
-                }))
+            runOnce(() -> {
+              selfTestPassed = isNearTarget(target);
+              String result =
+                  (selfTestPassed ? "PASS" : "FAIL")
+                      + ": "
+                      + String.format("%.2f", getAngle().in(Degrees))
+                      + " Deg (target "
+                      + String.format("%.2f", target.in(Degrees))
+                      + " Deg)";
+              var nt = NetworkTableInstance.getDefault();
+              nt.getEntry(ntKey + "/passed").setBoolean(selfTestPassed);
+              nt.getEntry(ntKey + "/message").setString(result);
+            }))
         .andThen(setAngle(() -> Rotations.of(0)).withTimeout(1.0))
         .finallyDo(() -> motor.stopMotor());
   }

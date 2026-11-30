@@ -1,8 +1,7 @@
 package frc.robot.bearlib.util;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Translation2d;
 
 public class GeomUtil {
 
@@ -58,7 +57,7 @@ public class GeomUtil {
 
       // % of closest coord along zone seg
       double t =
-          MathUtil.clamp(((xBot * xSeg) + (yBot * ySeg)) / ((xSeg * xSeg) + (ySeg * ySeg)), 0, 1);
+          Math.clamp(((xBot * xSeg) + (yBot * ySeg)) / ((xSeg * xSeg) + (ySeg * ySeg)), 0, 1);
 
       // closest coord along zone seg
       Translation2d c =

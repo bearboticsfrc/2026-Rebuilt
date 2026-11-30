@@ -1,22 +1,21 @@
 package frc.robot;
 
-import static edu.wpi.first.units.Units.Degrees;
-import static edu.wpi.first.units.Units.Inches;
+import static org.wpilib.units.Units.Inches;
 
-import edu.wpi.first.epilogue.Logged;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.bearlib.util.GeomUtil;
 import frc.robot.rebuilt.Field;
 import frc.robot.subsystems.shooter.DynamicShootingCalculator;
 import java.util.function.BooleanSupplier;
 import lombok.*;
+import org.wpilib.command2.button.Trigger;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 
 public class RobotState {
 
@@ -49,17 +48,18 @@ public class RobotState {
 
   /** Signals whether the robot is red alliance. */
   public boolean isRedAlliance() {
-    return DriverStation.getAlliance().orElse(Alliance.Red) == Alliance.Red;
+    return MatchState.getAlliance().orElse(Alliance.RED) == Alliance.RED;
   }
 
   /** Signals whether the robot is blue alliance. */
   public boolean isBlueAlliance() {
-    return DriverStation.getAlliance().orElse(Alliance.Red) == Alliance.Blue;
+    return MatchState.getAlliance().orElse(Alliance.RED) == Alliance.BLUE;
   }
 
   @Logged @Getter @Setter public Pose2d robotPose = new Pose2d(); // robot pose2d.
 
-  @Getter @Setter public ChassisSpeeds robotVelocity = new ChassisSpeeds(); // chassis speeds.
+  @Getter @Setter
+  public ChassisVelocities robotVelocity = new ChassisVelocities(); // chassis speeds.
 
   @Logged @Getter @Setter public boolean shooting; // whether or not the robot is shooting.
 
@@ -76,17 +76,17 @@ public class RobotState {
 
   /** The field velocity of the chassis. */
   @Logged(name = "Field Velocity")
-  public ChassisSpeeds getFieldVelocity() {
-    return ChassisSpeeds.fromRobotRelativeSpeeds(robotVelocity, getRotation());
+  public ChassisVelocities getFieldVelocity() {
+    return robotVelocity.toFieldRelative(getRotation());
   }
 
   /** Signals whether the robot is stopped. */
   @Logged(name = "Stopped")
   public boolean isStopped() {
     if (isInAllianceZone()) {
-      return Math.abs(getFieldVelocity().vxMetersPerSecond) < 0.00005
-          && Math.abs(getFieldVelocity().vyMetersPerSecond) < 0.00005
-          && Math.abs(getFieldVelocity().omegaRadiansPerSecond) < 0.00005;
+      return Math.abs(getFieldVelocity().vx) < 0.00005
+          && Math.abs(getFieldVelocity().vy) < 0.00005
+          && Math.abs(getFieldVelocity().omega) < 0.00005;
     }
     return false;
   }
@@ -134,12 +134,11 @@ public class RobotState {
   public Trigger decapitateZone() {
 
     Trigger decapitate =
-        new Trigger(
-            () ->
-                GeomUtil.inZone(Field.getMyLeftTrench(), robotPose)
-                    || GeomUtil.inZone(Field.getMyRightTrench(), robotPose)
-                    || GeomUtil.inZone(Field.getMyLeftTrench().flip(), robotPose)
-                    || GeomUtil.inZone(Field.getMyRightTrench().flip(), robotPose));
+        new Trigger(() ->
+            GeomUtil.inZone(Field.getMyLeftTrench(), robotPose)
+                || GeomUtil.inZone(Field.getMyRightTrench(), robotPose)
+                || GeomUtil.inZone(Field.getMyLeftTrench().flip(), robotPose)
+                || GeomUtil.inZone(Field.getMyRightTrench().flip(), robotPose));
 
     return decapitate;
   }
@@ -150,7 +149,8 @@ public class RobotState {
     return Field.getMyHub()
         .minus((robotPose.transformBy(turretToRobot).getTranslation()))
         .getAngle()
-        .plus(new Rotation2d(Degrees.of(180)));
+        .get()
+        .plus(Rotation2d.fromDegrees(180));
   }
 
   /** The distance from the turret pose to the hub. */

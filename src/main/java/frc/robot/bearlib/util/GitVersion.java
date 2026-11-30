@@ -1,9 +1,5 @@
 package frc.robot.bearlib.util;
 
-import edu.wpi.first.networktables.NetworkTable;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Filesystem;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -12,6 +8,10 @@ import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.networktables.NetworkTable;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.system.Filesystem;
 
 /** GitVersion class borrowed from team 2832 */
 public class GitVersion implements Serializable {
@@ -97,7 +97,7 @@ public class GitVersion implements Serializable {
     NetworkTable table = NetworkTableInstance.getDefault().getTable(tableName);
 
     if (table == null) {
-      DriverStation.reportError("Could not find NT Table \"" + tableName + "\"", null);
+      DriverStationErrors.reportError("Could not find NT Table \"" + tableName + "\"", null);
       return;
     }
 
@@ -130,20 +130,21 @@ public class GitVersion implements Serializable {
   }
 
   /**
-   * Executes a shell command and returns its output as a string.
+   * Executes a command and returns its standard output as a string.
    *
-   * @param command The shell command to execute.
-   * @param runtime The runtime environment to execute the command in.
+   * @param command The command and its arguments.
    * @return The output of the command as a string.
    */
-  private static String executeCommand(String command, Runtime runtime) {
-    Process process;
-
+  private static String executeCommand(String... command) {
     try {
-      process = runtime.exec(command);
+      Process process =
+          new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+
+      // Read output before waiting so a full pipe buffer can't block the process
+      String output = new String(process.getInputStream().readAllBytes());
       process.waitFor();
 
-      return new String(process.getInputStream().readAllBytes());
+      return output;
     } catch (InterruptedException | IOException exc) {
       System.out.println(exc);
       System.exit(1);
@@ -177,12 +178,11 @@ public class GitVersion implements Serializable {
    * @param args Command-line arguments (unused).
    */
   public static void main(String[] args) {
-    Runtime runtime = Runtime.getRuntime();
     Date buildDate = new Date();
 
-    String buildAuthor = executeCommand("git config user.name", runtime).replace("\n", "");
-    String lastCommit = executeCommand("git rev-parse --short HEAD", runtime).replace("\n", "");
-    boolean isModified = executeCommand("git status -s", runtime).length() > 0;
+    String buildAuthor = executeCommand("git", "config", "user.name").replace("\n", "");
+    String lastCommit = executeCommand("git", "rev-parse", "--short", "HEAD").replace("\n", "");
+    boolean isModified = executeCommand("git", "status", "-s").length() > 0;
 
     GitVersion version = GitVersion.fromMetadata(lastCommit, isModified, buildDate, buildAuthor);
     writeObject("src/main/deploy/gitinfo.obj", version);

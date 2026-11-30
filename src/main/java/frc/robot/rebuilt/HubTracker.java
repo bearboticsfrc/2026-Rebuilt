@@ -1,16 +1,16 @@
 package frc.robot.rebuilt;
 
-import static edu.wpi.first.units.Units.Seconds;
+import static org.wpilib.units.Units.Seconds;
 
-import edu.wpi.first.networktables.GenericEntry;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.units.measure.Time;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.Notifier;
-import edu.wpi.first.wpilibj.shuffleboard.BuiltInWidgets;
-import edu.wpi.first.wpilibj.shuffleboard.Shuffleboard;
 import java.util.Optional;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.system.Notifier;
+import org.wpilib.telemetry.Telemetry;
+import org.wpilib.tunable.TunableBoolean;
+import org.wpilib.tunable.Tunables;
+import org.wpilib.units.measure.Time;
 
 public class HubTracker {
 
@@ -18,7 +18,7 @@ public class HubTracker {
 
   private static final double HUBTRACKER_LOOP_PERIOD = 0.1;
 
-  private Notifier notifier = new Notifier(this::publishToNT);
+  private Notifier notifier = new Notifier(this::publishTelemetry);
 
   public HubTracker() {
     notifier.startPeriodic(HUBTRACKER_LOOP_PERIOD);
@@ -61,47 +61,10 @@ public class HubTracker {
     return getAutoWinner().isPresent() ? getAutoWinner().get().toString() : "Not Set";
   }
 
-  private final GenericEntry blueWonAuto =
-      Shuffleboard.getTab("Testing")
-          .add("Blue Won Auto", false)
-          .withWidget(BuiltInWidgets.kToggleButton)
-          .getEntry();
-
-  private final GenericEntry redWonAuto =
-      Shuffleboard.getTab("Testing")
-          .add("Red Won Auto", false)
-          .withWidget(BuiltInWidgets.kToggleButton)
-          .getEntry();
-
-  private final GenericEntry overrideAutoWinner =
-      Shuffleboard.getTab("Testing")
-          .add("Override Auto Winnner", false)
-          .withWidget(BuiltInWidgets.kToggleButton)
-          .getEntry();
-
-  public void blueWonAuto() {
-    if (blueWonAuto.getBoolean(true) && autoWinner == null) {
-      autoWinner = Optional.of(Alliance.Blue);
-    }
-    autoWinner = getAutoWinner();
-  }
-
-  public void redWonAuto() {
-    if (redWonAuto.getBoolean(true) && autoWinner == null) {
-      autoWinner = Optional.of(Alliance.Red);
-    }
-    autoWinner = getAutoWinner();
-  }
-
-  public void overrideAutoWinner() {
-    if (overrideAutoWinner.getBoolean(true) && autoWinner == Optional.of(Alliance.Blue)) {
-      autoWinner = Optional.of(Alliance.Red);
-    } else if (overrideAutoWinner.getBoolean(true) && autoWinner == Optional.of(Alliance.Red)) {
-      autoWinner = Optional.of(Alliance.Blue);
-    } else {
-      autoWinner = getAutoWinner();
-    }
-  }
+  private final TunableBoolean blueWonAuto = Tunables.addBoolean("Testing/Blue Won Auto", false);
+  private final TunableBoolean redWonAuto = Tunables.addBoolean("Testing/Red Won Auto", false);
+  private final TunableBoolean overrideAutoWinner =
+      Tunables.addBoolean("Testing/Override Auto Winner", false);
 
   public boolean inEndGame() {
     return getCurrentShift() == Optional.of(Shift.ENDGAME);
@@ -128,11 +91,11 @@ public class HubTracker {
    * Will return {@link Optional#empty()} if disabled or in between auto and teleop.
    */
   public static Optional<Time> timeRemainingInCurrentShift() {
-    return getCurrentShift().map((shift) -> Seconds.of(shift.endTime - getMatchTime()));
+    return getCurrentShift().map(shift -> Seconds.of(shift.endTime - getMatchTime()));
   }
 
   public static Optional<Time> timeRemainingInNextShift() {
-    return getNextShift().map((shift) -> Seconds.of(shift.endTime - getMatchTime()));
+    return getNextShift().map(shift -> Seconds.of(shift.endTime - getMatchTime()));
   }
 
   /**
@@ -181,7 +144,7 @@ public class HubTracker {
    * Alliance}. Will return {@code false} if disabled or in between auto and teleop.
    */
   public static boolean isActive(Shift shift) {
-    Optional<Alliance> alliance = DriverStation.getAlliance();
+    Optional<Alliance> alliance = MatchState.getAlliance();
     return alliance.isPresent() && isActive(alliance.get(), shift);
   }
 
@@ -191,7 +154,7 @@ public class HubTracker {
    */
   public static boolean isActive() {
     Optional<Shift> currentShift = getCurrentShift();
-    Optional<Alliance> alliance = DriverStation.getAlliance();
+    Optional<Alliance> alliance = MatchState.getAlliance();
     return currentShift.isPresent()
         && alliance.isPresent()
         && isActive(alliance.get(), currentShift.get());
@@ -212,7 +175,7 @@ public class HubTracker {
    */
   public static boolean isActiveNext() {
     Optional<Shift> nextShift = getNextShift();
-    Optional<Alliance> alliance = DriverStation.getAlliance();
+    Optional<Alliance> alliance = MatchState.getAlliance();
     return nextShift.isPresent()
         && alliance.isPresent()
         && isActive(alliance.get(), nextShift.get());
@@ -224,13 +187,16 @@ public class HubTracker {
    * available.
    */
   public static Optional<Alliance> getAutoWinner() {
-    String msg = DriverStation.getGameSpecificMessage();
+    if (MatchState.getGameData().isEmpty() || MatchState.getGameData().get().length() < 1) {
+      return Optional.empty();
+    }
+    String msg = MatchState.getGameData().get();
     char msgChar = msg.length() > 0 ? msg.charAt(0) : ' ';
     switch (msgChar) {
       case 'B':
-        return Optional.of(Alliance.Blue);
+        return Optional.of(Alliance.BLUE);
       case 'R':
-        return Optional.of(Alliance.Red);
+        return Optional.of(Alliance.RED);
       default:
         return Optional.empty();
     }
@@ -241,12 +207,12 @@ public class HubTracker {
    * if in between auto and teleop
    */
   public static double getMatchTime() {
-    if (DriverStation.isAutonomous()) {
-      if (DriverStation.getMatchTime() < 0) return DriverStation.getMatchTime();
-      return 20 - DriverStation.getMatchTime();
-    } else if (DriverStation.isTeleop()) {
-      if (DriverStation.getMatchTime() < 0) return DriverStation.getMatchTime();
-      return 160 - DriverStation.getMatchTime();
+    if (RobotState.isAutonomous()) {
+      if (MatchState.getMatchTime() < 0) return MatchState.getMatchTime();
+      return 20 - MatchState.getMatchTime();
+    } else if (RobotState.isTeleop()) {
+      if (MatchState.getMatchTime() < 0) return MatchState.getMatchTime();
+      return 160 - MatchState.getMatchTime();
     }
     return -1;
   }
@@ -293,16 +259,15 @@ public class HubTracker {
     AUTO_LOSER
   }
 
-  public void publishToNT() {
-    String ntKey = "Robot/tracker";
-    NetworkTableInstance nt = NetworkTableInstance.getDefault();
-    nt.getEntry(ntKey + "/hubStatus").setBoolean(hubStatus());
-    nt.getEntry(ntKey + "/In Endgame").setBoolean(inEndGame());
-    nt.getEntry(ntKey + "/Time Left in Active Shift").setDouble(shiftTimeRemaining());
-    nt.getEntry(ntKey + "/Time Left in Inactive Shift").setDouble(inactiveShiftTimeRemaining());
-    nt.getEntry(ntKey + "/Seconds until inactive").setDouble(timeUntilShiftInactive());
-    nt.getEntry(ntKey + "/Shift").setString(shiftName());
-    nt.getEntry(ntKey + "/Match Time").setDouble(getMatchTimeDouble());
-    nt.getEntry(ntKey + "/Auto Winner").setString(getAutoWinnerString());
+  public void publishTelemetry() {
+    var t = Telemetry.getTable("Robot/tracker");
+    t.log("hubStatus", hubStatus());
+    t.log("In Endgame", inEndGame());
+    t.log("Time Left in Active Shift", shiftTimeRemaining());
+    t.log("Time Left in Inactive Shift", inactiveShiftTimeRemaining());
+    t.log("Seconds until inactive", timeUntilShiftInactive());
+    t.log("Shift", shiftName());
+    t.log("Match Time", getMatchTimeDouble());
+    t.log("Auto Winner", getAutoWinnerString());
   }
 }

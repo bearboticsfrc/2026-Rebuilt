@@ -1,25 +1,25 @@
 package frc.robot.subsystems.shooter;
 
-import static edu.wpi.first.units.Units.Amps;
-import static edu.wpi.first.units.Units.RPM;
+import static org.wpilib.units.Units.Amps;
+import static org.wpilib.units.Units.RPM;
 
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.controls.MotionMagicVelocityVoltage;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.sim.ChassisReference;
-import edu.wpi.first.epilogue.Logged;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.wpilibj.simulation.DCMotorSim;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.Robot;
 import frc.robot.RobotState;
 import frc.robot.bearlib.Mechanism;
 import frc.robot.rebuilt.CAN;
 import frc.robot.test.SelfTestable;
 import java.util.function.DoubleSupplier;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.simulation.DCMotorSim;
+import org.wpilib.units.measure.AngularVelocity;
 
 public class Flywheel extends Mechanism implements SelfTestable {
 
@@ -143,26 +143,24 @@ public class Flywheel extends Mechanism implements SelfTestable {
               var nt = NetworkTableInstance.getDefault();
               nt.getEntry(ntKey + "/message").setString("Running...");
               nt.getEntry(ntKey + "/passed").unpublish();
-              ;
             })
         .andThen(runAtSpeed(() -> target.in(RPM)))
         .withTimeout(4)
         .andThen(Commands.waitUntil(this::isAtTarget).withTimeout(2.0))
         .andThen(
-            runOnce(
-                () -> {
-                  selfTestPassed = isAtTarget();
-                  String result =
-                      (selfTestPassed ? "PASS" : "FAIL")
-                          + ": "
-                          + (int) getVelocityInRPM()
-                          + " RPM (target "
-                          + (int) target.in(RPM)
-                          + " RPM)";
-                  var nt = NetworkTableInstance.getDefault();
-                  nt.getEntry(ntKey + "/passed").setBoolean(selfTestPassed);
-                  nt.getEntry(ntKey + "/message").setString(result);
-                }))
+            runOnce(() -> {
+              selfTestPassed = isAtTarget();
+              String result =
+                  (selfTestPassed ? "PASS" : "FAIL")
+                      + ": "
+                      + (int) getVelocityInRPM()
+                      + " RPM (target "
+                      + (int) target.in(RPM)
+                      + " RPM)";
+              var nt = NetworkTableInstance.getDefault();
+              nt.getEntry(ntKey + "/passed").setBoolean(selfTestPassed);
+              nt.getEntry(ntKey + "/message").setString(result);
+            }))
         .finallyDo(() -> motor.stopMotor());
   }
 

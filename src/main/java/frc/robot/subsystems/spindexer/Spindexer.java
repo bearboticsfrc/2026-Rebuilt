@@ -1,22 +1,22 @@
 package frc.robot.subsystems.spindexer;
 
-import static edu.wpi.first.units.Units.RPM;
+import static org.wpilib.units.Units.RPM;
 
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.controls.VelocityVoltage;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.sim.ChassisReference;
-import edu.wpi.first.epilogue.Logged;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.wpilibj.simulation.DCMotorSim;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.Robot;
 import frc.robot.bearlib.Mechanism;
 import frc.robot.rebuilt.CAN;
 import frc.robot.test.SelfTestable;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.simulation.DCMotorSim;
+import org.wpilib.units.measure.AngularVelocity;
 
 public class Spindexer extends Mechanism implements SelfTestable {
 
@@ -121,27 +121,25 @@ public class Spindexer extends Mechanism implements SelfTestable {
               var nt = NetworkTableInstance.getDefault();
               nt.getEntry(ntKey + "/message").setString("Running...");
               nt.getEntry(ntKey + "/passed").unpublish();
-              ;
             })
         .andThen(runOnce(() -> motor.setControl(velocityReq.withVelocity(target))))
         .withName("Spindexer.SelfTestAt" + (int) target.in(RPM) + "RPM")
         .andThen(Commands.waitSeconds(4))
         .andThen(Commands.waitUntil(() -> isNearTarget(target)).withTimeout(2.0))
         .andThen(
-            runOnce(
-                () -> {
-                  selfTestPassed = isNearTarget(target);
-                  String result =
-                      (selfTestPassed ? "PASS" : "FAIL")
-                          + ": "
-                          + (int) getVelocityInRPM()
-                          + " RPM (target "
-                          + (int) target.in(RPM)
-                          + " RPM)";
-                  var nt = NetworkTableInstance.getDefault();
-                  nt.getEntry(ntKey + "/passed").setBoolean(selfTestPassed);
-                  nt.getEntry(ntKey + "/message").setString(result);
-                }))
+            runOnce(() -> {
+              selfTestPassed = isNearTarget(target);
+              String result =
+                  (selfTestPassed ? "PASS" : "FAIL")
+                      + ": "
+                      + (int) getVelocityInRPM()
+                      + " RPM (target "
+                      + (int) target.in(RPM)
+                      + " RPM)";
+              var nt = NetworkTableInstance.getDefault();
+              nt.getEntry(ntKey + "/passed").setBoolean(selfTestPassed);
+              nt.getEntry(ntKey + "/message").setString(result);
+            }))
         .finallyDo(() -> motor.stopMotor());
   }
 

@@ -1,18 +1,19 @@
 package frc.robot.vision;
 
-import static edu.wpi.first.units.Units.*;
+import static org.wpilib.units.Units.*;
 
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.geometry.Translation3d;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
-import edu.wpi.first.wpilibj.Filesystem;
-import java.io.File;
-import java.io.IOException;
+import java.util.List;
+import java.util.function.IntPredicate;
+import org.wpilib.fields.Field;
+import org.wpilib.fields.FieldTag;
+import org.wpilib.fields.Fields;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
 
 public class VisionConstants {
   public static final double CULLING_DISTANCE = 4.0; // Meters
@@ -60,40 +61,17 @@ public class VisionConstants {
   public static final Matrix<N3, N1> SINGLE_TAG_STD_DEVS = VecBuilder.fill(0.4, 0.4, 2.0);
   public static final Matrix<N3, N1> MULTI_TAG_STD_DEVS = VecBuilder.fill(0.1, 0.1, 0.5);
 
-  public static final AprilTagFieldLayout APRIL_TAG_FIELD_LAYOUT = loadAprilTagFieldLayout();
-  //    AprilTagFieldLayout.loadField(AprilTagFields.kDefaultField);
+  public static final Field FIELD = Field.loadField(Fields.FRC_2026_REBUILT_WELDED);
+  public static final List<FieldTag> APRIL_TAGS = FIELD.getTags();
 
-  public static final AprilTagFieldLayout HUB_TAGS_ONLY_LAYOUT =
-      new AprilTagFieldLayout(
-          APRIL_TAG_FIELD_LAYOUT.getTags().stream()
-              .filter(it -> (it.ID >= 2 && it.ID <= 11) || (it.ID >= 18 && it.ID <= 27))
-              .toList(),
-          APRIL_TAG_FIELD_LAYOUT.getFieldLength(),
-          APRIL_TAG_FIELD_LAYOUT.getFieldWidth());
-  public static final AprilTagFieldLayout RED_HUB_TAGS_ONLY_LAYOUT =
-      new AprilTagFieldLayout(
-          APRIL_TAG_FIELD_LAYOUT.getTags().stream()
-              .filter(it -> (it.ID >= 2 && it.ID <= 5 || (it.ID >= 8 && it.ID <= 11)))
-              .toList(),
-          APRIL_TAG_FIELD_LAYOUT.getFieldLength(),
-          APRIL_TAG_FIELD_LAYOUT.getFieldWidth());
-  public static final AprilTagFieldLayout BLUE_HUB_TAGS_ONLY_LAYOUT =
-      new AprilTagFieldLayout(
-          APRIL_TAG_FIELD_LAYOUT.getTags().stream()
-              .filter(it -> (it.ID >= 18 && it.ID <= 21 || (it.ID >= 24 && it.ID <= 27)))
-              .toList(),
-          APRIL_TAG_FIELD_LAYOUT.getFieldLength(),
-          APRIL_TAG_FIELD_LAYOUT.getFieldWidth());
+  public static final List<FieldTag> HUB_TAGS_ONLY =
+      filterTags(id -> (id >= 2 && id <= 11) || (id >= 18 && id <= 27));
+  public static final List<FieldTag> RED_HUB_TAGS_ONLY =
+      filterTags(id -> (id >= 2 && id <= 5) || (id >= 8 && id <= 11));
+  public static final List<FieldTag> BLUE_HUB_TAGS_ONLY =
+      filterTags(id -> (id >= 18 && id <= 21) || (id >= 24 && id <= 27));
 
-  private static AprilTagFieldLayout loadAprilTagFieldLayout() {
-    try {
-      String path = Filesystem.getDeployDirectory() + File.separator + "demoFieldMap.json";
-      System.out.println("Loading apriltag map from " + path);
-      return new AprilTagFieldLayout(path);
-    } catch (IOException e) {
-      System.out.println("Error loading AprilTagFieldLayout " + e);
-      e.printStackTrace();
-      throw new RuntimeException("Failed to load AprilTag field layout", e);
-    }
+  private static List<FieldTag> filterTags(IntPredicate keep) {
+    return List.copyOf(APRIL_TAGS.stream().filter(t -> keep.test(t.getID())).toList());
   }
 }

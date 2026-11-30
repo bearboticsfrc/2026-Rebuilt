@@ -1,6 +1,6 @@
 package frc.robot.subsystems.drive;
 
-import static edu.wpi.first.units.Units.*;
+import static org.wpilib.units.Units.*;
 
 import com.ctre.phoenix6.Utils;
 import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants;
@@ -10,29 +10,29 @@ import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.config.RobotConfig;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
-import edu.wpi.first.epilogue.Logged;
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.interpolation.TimeInterpolatableBuffer;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.Notifier;
-import edu.wpi.first.wpilibj.RobotController;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.Subsystem;
 import frc.robot.RobotState;
 import frc.robot.rebuilt.Field;
 import frc.robot.subsystems.drive.TunerConstants.TunerSwerveDrivetrain;
 import java.util.function.Supplier;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.Subsystem;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.interpolation.TimeInterpolatableBuffer;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
+import org.wpilib.system.Notifier;
+import org.wpilib.system.RobotController;
+import org.wpilib.telemetry.Telemetry;
 
 /**
  * Class that extends the Phoenix 6 SwerveDrivetrain class and implements Subsystem so it can easily
@@ -46,15 +46,15 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
   private static final Matrix<N3, N1> STD_DEVS = VecBuilder.fill(0.1, 0.1, 0.05);
 
   /* Blue alliance sees forward as 0 degrees (toward red alliance wall) */
-  private static final Rotation2d kBlueAlliancePerspectiveRotation = Rotation2d.kZero;
+  private static final Rotation2d kBlueAlliancePerspectiveRotation = Rotation2d.ZERO;
   /* Red alliance sees forward as 180 degrees (toward blue alliance wall) */
   private static final Rotation2d kRedAlliancePerspectiveRotation = Rotation2d.k180deg;
   /* Keep track if we've ever applied the operator perspective before or not */
   private boolean m_hasAppliedOperatorPerspective = false;
 
   /** Swerve request to apply during robot-centric path following */
-  private final SwerveRequest.ApplyRobotSpeeds m_pathApplyRobotSpeeds =
-      new SwerveRequest.ApplyRobotSpeeds();
+  private final SwerveRequest.ApplyRobotVelocity m_pathApplyRobotSpeeds =
+      new SwerveRequest.ApplyRobotVelocity();
 
   /* Swerve requests to apply during SysId characterization */
   private final SwerveRequest.SysIdSwerveTranslation m_translationCharacterization =
@@ -97,12 +97,12 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     return getState().Pose;
   }
 
-  public ChassisSpeeds getCurrentRobotChassisSpeeds() {
-    return getState().Speeds;
+  public ChassisVelocities getCurrentRobotChassisVelocities() {
+    return getState().Velocity;
   }
 
-  public ChassisSpeeds getChassisSpeeds() {
-    return getState().Speeds;
+  public ChassisVelocities getChassisVelocities() {
+    return getState().Velocity;
   }
 
   public Pose2d getPoseAtTimestamp(double timestamp) {
@@ -180,12 +180,12 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
       AutoBuilder.configure(
           () -> getState().Pose, // Supplier of current robot pose
           this::resetPose, // Consumer for seeding pose against auto
-          () -> getState().Speeds, // Supplier of current robot speeds
-          // Consumer of ChassisSpeeds and feedforwards to drive the robot
+          () -> getState().Velocity, // Supplier of current robot speeds
+          // Consumer of ChassisVelocities and feedforwards to drive the robot
           (speeds, feedforwards) ->
               setControl(
                   m_pathApplyRobotSpeeds
-                      .withSpeeds(speeds)
+                      .withVelocity(speeds)
                       .withWheelForceFeedforwardsX(feedforwards.robotRelativeForcesXNewtons())
                       .withWheelForceFeedforwardsY(feedforwards.robotRelativeForcesYNewtons())),
           new PPHolonomicDriveController(
@@ -195,11 +195,11 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
               new PIDConstants(7, 0, 0)),
           config,
           // Assume the path needs to be flipped for Red vs Blue, this is normally the case
-          () -> DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red,
+          () -> MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED,
           this // Subsystem for requirements
           );
     } catch (Exception ex) {
-      DriverStation.reportError(
+      DriverStationErrors.reportError(
           "Failed to load PathPlanner config and configure AutoBuilder", ex.getStackTrace());
     }
   }
@@ -223,16 +223,15 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
      * Otherwise, only check and apply the operator perspective if the DS is disabled.
      * This ensures driving behavior doesn't change until an explicit disable event occurs during testing.
      */
-    if (!m_hasAppliedOperatorPerspective || DriverStation.isDisabled()) {
-      DriverStation.getAlliance()
-          .ifPresent(
-              allianceColor -> {
-                setOperatorPerspectiveForward(
-                    allianceColor == Alliance.Red
-                        ? kRedAlliancePerspectiveRotation
-                        : kBlueAlliancePerspectiveRotation);
-                m_hasAppliedOperatorPerspective = true;
-              });
+    if (!m_hasAppliedOperatorPerspective || org.wpilib.driverstation.RobotState.isDisabled()) {
+      MatchState.getAlliance()
+          .ifPresent(allianceColor -> {
+            setOperatorForwardDirection(
+                allianceColor == Alliance.RED
+                    ? kRedAlliancePerspectiveRotation
+                    : kBlueAlliancePerspectiveRotation);
+            m_hasAppliedOperatorPerspective = true;
+          });
     }
     checkForNAN();
 
@@ -242,41 +241,36 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
   /**
    * Self-test routine. Zeroes all steer motors, waits for them to settle, then checks: - Each steer
    * motor reached 0° within tolerance - Each drive motor responds to a brief slow command Results
-   * are logged to SmartDashboard and the selfTestPassed field.
+   * are logged to Telemetry and the selfTestPassed field.
    */
   public Command selfTest() {
     final SwerveRequest.PointWheelsAt zeroWheels =
-        new SwerveRequest.PointWheelsAt().withModuleDirection(Rotation2d.kZero);
+        new SwerveRequest.PointWheelsAt().withModuleDirection(Rotation2d.ZERO);
     final SwerveRequest.RobotCentric driveSlowly =
         new SwerveRequest.RobotCentric().withVelocityX(0.3);
 
     return Commands.sequence(
-            runOnce(
-                () -> SmartDashboard.putString("Drivetrain/SelfTest/Status", "Testing steer...")),
+            runOnce(() -> Telemetry.log("Drivetrain/SelfTest/Status", "Testing steer...")),
             // Phase 1: zero all steer motors and wait for them to settle
             applyRequest(() -> zeroWheels).withTimeout(2.0),
             runOnce(this::checkSteerResults),
-            runOnce(
-                () -> SmartDashboard.putString("Drivetrain/SelfTest/Status", "Testing drive...")),
+            runOnce(() -> Telemetry.log("Drivetrain/SelfTest/Status", "Testing drive...")),
             // Phase 2: spin drive motors briefly and check velocity response
             applyRequest(() -> driveSlowly).withTimeout(0.75),
             runOnce(this::checkDriveResults))
-        .finallyDo(
-            () -> {
-              setControl(new SwerveRequest.SwerveDriveBrake());
-              SmartDashboard.putString(
-                  "Drivetrain/SelfTest/Status", selfTestPassed ? "PASS" : "FAIL");
-            })
+        .finallyDo(() -> {
+          setControl(new SwerveRequest.SwerveDriveBrake());
+          Telemetry.log("Drivetrain/SelfTest/Status", selfTestPassed ? "PASS" : "FAIL");
+        })
         .withName("DrivetrainSelfTest");
   }
 
   private void checkSteerResults() {
     for (int i = 0; i < 4; i++) {
-      double errorDeg = Math.abs(getState().ModuleStates[i].angle.getDegrees());
+      double errorDeg = Math.abs(getState().ModuleVelocities[i].angle.getDegrees());
       boolean passed = errorDeg < STEER_TOLERANCE_DEG;
-      SmartDashboard.putBoolean("Drivetrain/SelfTest/" + MODULE_NAMES[i] + "/SteerPassed", passed);
-      SmartDashboard.putNumber(
-          "Drivetrain/SelfTest/" + MODULE_NAMES[i] + "/SteerErrorDeg", errorDeg);
+      Telemetry.log("Drivetrain/SelfTest/" + MODULE_NAMES[i] + "/SteerPassed", passed);
+      Telemetry.log("Drivetrain/SelfTest/" + MODULE_NAMES[i] + "/SteerErrorDeg", errorDeg);
       if (!passed) selfTestPassed = false;
     }
   }
@@ -286,17 +280,16 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     for (int i = 0; i < 4; i++) {
       double velocityRPS = Math.abs(getModule(i).getDriveMotor().getVelocity().getValueAsDouble());
       boolean passed = velocityRPS > DRIVE_VELOCITY_TOLERANCE_RPS;
-      SmartDashboard.putBoolean("Drivetrain/SelfTest/" + MODULE_NAMES[i] + "/DrivePassed", passed);
-      SmartDashboard.putNumber(
-          "Drivetrain/SelfTest/" + MODULE_NAMES[i] + "/DriveVelocityRPS", velocityRPS);
+      Telemetry.log("Drivetrain/SelfTest/" + MODULE_NAMES[i] + "/DrivePassed", passed);
+      Telemetry.log("Drivetrain/SelfTest/" + MODULE_NAMES[i] + "/DriveVelocityRPS", velocityRPS);
       if (!passed) selfTestPassed = false;
     }
-    SmartDashboard.putBoolean("Drivetrain/SelfTest/Passed", selfTestPassed);
+    Telemetry.log("Drivetrain/SelfTest/Passed", selfTestPassed);
   }
 
   public void updatePoses() {
     RobotState.getInstance().setRobotPose(getPose());
-    RobotState.getInstance().setRobotVelocity(getState().Speeds);
+    RobotState.getInstance().setRobotVelocity(getState().Velocity);
     RobotState.getInstance().updatePose();
     poseHistory.addSample(Utils.getCurrentTimeSeconds(), this.getState().Pose);
   }
@@ -316,8 +309,8 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
   private void clampPoseToField() {
     Pose2d current = getStateCopy().Pose;
-    double clampedX = MathUtil.clamp(current.getX(), HALF_ROBOT, Field.LENGTH - HALF_ROBOT);
-    double clampedY = MathUtil.clamp(current.getY(), HALF_ROBOT, Field.WIDTH - HALF_ROBOT);
+    double clampedX = Math.clamp(current.getX(), HALF_ROBOT, Field.LENGTH - HALF_ROBOT);
+    double clampedY = Math.clamp(current.getY(), HALF_ROBOT, Field.WIDTH - HALF_ROBOT);
     if (clampedX != current.getX() || clampedY != current.getY()) {
       resetPose(new Pose2d(new Translation2d(clampedX, clampedY), current.getRotation()));
     }
@@ -328,49 +321,14 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
 
     /* Run simulation at a faster rate so PID gains behave more reasonably */
     m_simNotifier =
-        new Notifier(
-            () -> {
-              final double currentTime = Utils.getCurrentTimeSeconds();
-              double deltaTime = currentTime - m_lastSimTime;
-              m_lastSimTime = currentTime;
+        new Notifier(() -> {
+          final double currentTime = Utils.getCurrentTimeSeconds();
+          double deltaTime = currentTime - m_lastSimTime;
+          m_lastSimTime = currentTime;
 
-              /* use the measured time delta, get battery voltage from WPILib */
-              updateSimState(deltaTime, RobotController.getBatteryVoltage());
-            });
+          /* use the measured time delta, get battery voltage from WPILib */
+          updateSimState(deltaTime, RobotController.getBatteryVoltage());
+        });
     m_simNotifier.startPeriodic(kSimLoopPeriod);
-  }
-
-  /**
-   * Adds a vision measurement to the Kalman Filter. This will correct the odometry pose estimate
-   * while still accounting for measurement noise.
-   *
-   * @param visionRobotPoseMeters The pose of the robot as measured by the vision camera.
-   * @param timestampSeconds The timestamp of the vision measurement in seconds.
-   */
-  @Override
-  public void addVisionMeasurement(Pose2d visionRobotPoseMeters, double timestampSeconds) {
-    super.addVisionMeasurement(visionRobotPoseMeters, Utils.fpgaToCurrentTime(timestampSeconds));
-  }
-
-  /**
-   * Adds a vision measurement to the Kalman Filter. This will correct the odometry pose estimate
-   * while still accounting for measurement noise.
-   *
-   * <p>Note that the vision measurement standard deviations passed into this method will continue
-   * to apply to future measurements until a subsequent call to {@link
-   * #setVisionMeasurementStdDevs(Matrix)} or this method.
-   *
-   * @param visionRobotPoseMeters The pose of the robot as measured by the vision camera.
-   * @param timestampSeconds The timestamp of the vision measurement in seconds.
-   * @param visionMeasurementStdDevs Standard deviations of the vision pose measurement in the form
-   *     [x, y, theta]ᵀ, with units in meters and radians.
-   */
-  @Override
-  public void addVisionMeasurement(
-      Pose2d visionRobotPoseMeters,
-      double timestampSeconds,
-      Matrix<N3, N1> visionMeasurementStdDevs) {
-    super.addVisionMeasurement(
-        visionRobotPoseMeters, Utils.fpgaToCurrentTime(timestampSeconds), visionMeasurementStdDevs);
   }
 }

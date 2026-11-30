@@ -2,21 +2,6 @@ package frc.robot.vision;
 
 import static frc.robot.vision.VisionConstants.*;
 
-import edu.wpi.first.epilogue.Logged;
-import edu.wpi.first.epilogue.Logged.Importance;
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.VecBuilder;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform2d;
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.wpilibj.Notifier;
-import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import frc.robot.Robot;
 import frc.robot.subsystems.drive.CommandSwerveDrivetrain;
 import java.util.ArrayList;
@@ -36,6 +21,21 @@ import org.photonvision.simulation.SimCameraProperties;
 import org.photonvision.simulation.VisionSystemSim;
 import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.epilogue.Logged.Importance;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
+import org.wpilib.math.util.Units;
+import org.wpilib.smartdashboard.Field2d;
+import org.wpilib.system.Notifier;
 
 public class VisionSystem {
   private static final double VISION_LOOP_PERIOD = 0.02;
@@ -70,7 +70,6 @@ public class VisionSystem {
       return rejectionReason == null;
     }
   }
-  ;
 
   public enum RejectionReason {
     NO_DATA,
@@ -129,7 +128,7 @@ public class VisionSystem {
       PhotonCamera camera = new PhotonCamera(visionCamera.getName());
 
       PhotonPoseEstimator photonEstimator =
-          new PhotonPoseEstimator(APRIL_TAG_FIELD_LAYOUT, visionCamera.getTransform());
+          new PhotonPoseEstimator(FIELD, visionCamera.getTransform());
 
       cameras.add(camera);
       photonEstimators.add(photonEstimator);
@@ -300,8 +299,7 @@ public class VisionSystem {
   private void updatedTargetPoses(List<PhotonTrackedTarget> targetList) {
     for (PhotonTrackedTarget trackedTarget : targetList) {
       int fiducialId = trackedTarget.getFiducialId();
-      Optional<Pose3d> optionalTagPose =
-          VisionConstants.APRIL_TAG_FIELD_LAYOUT.getTagPose(fiducialId);
+      Optional<Pose3d> optionalTagPose = VisionConstants.FIELD.getTagPose(fiducialId);
       if (optionalTagPose.isPresent()) {
         targetPoses.add(optionalTagPose.get().toPose2d());
       }
@@ -323,8 +321,7 @@ public class VisionSystem {
     //    return true;
     //  }
 
-    if (Math.abs(Robot.get().getSwerve().getCurrentRobotChassisSpeeds().omegaRadiansPerSecond)
-        >= 1.6) {
+    if (Math.abs(Robot.get().getSwerve().getCurrentRobotChassisVelocities().omega) >= 1.6) {
       return true;
     }
 
@@ -441,7 +438,7 @@ public class VisionSystem {
     // Create the vision system simulation which handles cameras and targets on the field.
     visionSim = new VisionSystemSim("main");
     // Add all the AprilTags inside the tag layout as visible targets to this simulated field.
-    visionSim.addAprilTags(APRIL_TAG_FIELD_LAYOUT);
+    visionSim.addAprilTags(FIELD);
   }
 
   private void addCameraToSim(PhotonCamera camera, Transform3d cameraTransform) {
@@ -473,14 +470,13 @@ public class VisionSystem {
   private void startSimThread() {
     /* Run simulation at a faster rate so PID gains behave more reasonably */
     simNotifier =
-        new Notifier(
-            () -> {
-              // Update camera simulation
-              simulationPeriodic(drivetrain.getState().Pose);
-              var debugField = getSimDebugField();
-              debugField.getObject("EstimatedRobot").setPose(drivetrain.getState().Pose);
-              // debugField.getObject("EstimatedRobotModules").setPoses(getState().Speeds);
-            });
+        new Notifier(() -> {
+          // Update camera simulation
+          simulationPeriodic(drivetrain.getState().Pose);
+          var debugField = getSimDebugField();
+          debugField.getObject("EstimatedRobot").setPose(drivetrain.getState().Pose);
+          // debugField.getObject("EstimatedRobotModules").setPoses(getState().Speeds);
+        });
     simNotifier.startPeriodic(simLoopPeriod);
   }
 

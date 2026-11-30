@@ -1,9 +1,9 @@
 package frc.robot.bearlib;
 
-import static edu.wpi.first.units.Units.Amps;
-import static edu.wpi.first.units.Units.Celsius;
-import static edu.wpi.first.units.Units.Volts;
 import static frc.robot.bearlib.util.PhoenixUtil.applyConfig;
+import static org.wpilib.units.Units.Amps;
+import static org.wpilib.units.Units.Celsius;
+import static org.wpilib.units.Units.Volts;
 
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.CANBus;
@@ -15,18 +15,18 @@ import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.sim.ChassisReference;
 import com.ctre.phoenix6.sim.TalonFXSimState;
-import edu.wpi.first.epilogue.Logged;
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.math.system.plant.LinearSystemId;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Current;
-import edu.wpi.first.units.measure.Temperature;
-import edu.wpi.first.units.measure.Voltage;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotController;
-import edu.wpi.first.wpilibj.simulation.DCMotorSim;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.math.system.DCMotor;
+import org.wpilib.math.system.Models;
+import org.wpilib.simulation.DCMotorSim;
+import org.wpilib.system.RobotController;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Temperature;
+import org.wpilib.units.measure.Voltage;
 
 /**
  * Base class for single-motor mechanism. For CTRE hardware, handles telemetry, motor configuration,
@@ -116,8 +116,8 @@ public class Mechanism extends SubsystemBase {
     // apply the new rotor position and velocity to the TalonFX;
     // note that this is rotor position/velocity (before gear ratio), but
     // DCMotorSim returns mechanism position/velocity (after gear ratio)
-    talonFXSim.setRawRotorPosition(motorSimModel.getAngularPosition().times(gearRatio));
-    talonFXSim.setRotorVelocity(motorSimModel.getAngularVelocity().times(gearRatio));
+    talonFXSim.setRawRotorPosition(motorSimModel.getAngularPosition() * gearRatio);
+    talonFXSim.setRotorVelocity(motorSimModel.getAngularVelocity() * gearRatio);
   }
 
   /**
@@ -141,7 +141,7 @@ public class Mechanism extends SubsystemBase {
 
     // Report once on transition to faulted
     if (hasFault && !lastHasFault) {
-      DriverStation.reportError(getName() + " has a fault! Check logs.", false);
+      DriverStationErrors.reportError(getName() + " has a fault! Check logs.", false);
     }
     lastHasFault = hasFault;
   }
@@ -538,7 +538,8 @@ public class Mechanism extends SubsystemBase {
 
     DCMotorSim motorSimModel =
         new DCMotorSim(
-            LinearSystemId.createDCMotorSystem(DCMotor.getKrakenX44Foc(1), inertia, gearRatio),
+            Models.singleJointedArmFromPhysicalConstants(
+                DCMotor.getKrakenX44Foc(1), inertia, gearRatio),
             DCMotor.getKrakenX44Foc(1));
 
     var simConfig = new TalonFXConfiguration();
@@ -567,7 +568,8 @@ public class Mechanism extends SubsystemBase {
 
     DCMotorSim motorSimModel =
         new DCMotorSim(
-            LinearSystemId.createDCMotorSystem(DCMotor.getKrakenX60Foc(1), inertia, gearRatio),
+            Models.singleJointedArmFromPhysicalConstants(
+                DCMotor.getKrakenX60Foc(1), inertia, gearRatio),
             DCMotor.getKrakenX60Foc(1));
 
     var simConfig = new TalonFXConfiguration();

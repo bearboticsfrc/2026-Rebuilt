@@ -1,20 +1,20 @@
 package frc.robot.subsystems.shooter;
 
-import static edu.wpi.first.units.Units.Inches;
-import static edu.wpi.first.units.Units.RadiansPerSecond;
+import static org.wpilib.units.Units.Inches;
+import static org.wpilib.units.Units.RadiansPerSecond;
 
-import edu.wpi.first.epilogue.Logged;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.geometry.Twist2d;
-import edu.wpi.first.math.interpolation.InterpolatingDoubleTreeMap;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.units.measure.AngularVelocity;
 import frc.robot.RobotState;
 import frc.robot.rebuilt.Field;
 import lombok.Getter;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Twist2d;
+import org.wpilib.math.interpolation.InterpolatingDoubleTreeMap;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.units.measure.AngularVelocity;
 
 public class DynamicShootingCalculator {
   private static DynamicShootingCalculator instance;
@@ -30,7 +30,7 @@ public class DynamicShootingCalculator {
 
   private AngularVelocity turretVelocity = RadiansPerSecond.of(0);
 
-  private ChassisSpeeds filteredVel = new ChassisSpeeds();
+  private ChassisVelocities filteredVel = new ChassisVelocities();
 
   private static final double VELOCITY_FILTER_ALPHA = 0.1; // tune: lower = smoother
 
@@ -121,31 +121,28 @@ public class DynamicShootingCalculator {
 
     // --- Pose estimation with latency compensation ---
     Pose2d currentPose = RobotState.getInstance().robotPose;
-    ChassisSpeeds robotRelVel = RobotState.getInstance().robotVelocity;
-    ChassisSpeeds rawVel = RobotState.getInstance().getFieldVelocity();
+    ChassisVelocities robotRelVel = RobotState.getInstance().robotVelocity;
+    ChassisVelocities rawVel = RobotState.getInstance().getFieldVelocity();
 
     if (RobotState.getInstance().isShooting()) {
       filteredVel =
-          new ChassisSpeeds(
-              filteredVel.vxMetersPerSecond
-                  + VELOCITY_FILTER_ALPHA
-                      * (rawVel.vxMetersPerSecond - filteredVel.vxMetersPerSecond),
-              filteredVel.vyMetersPerSecond
-                  + VELOCITY_FILTER_ALPHA
-                      * (rawVel.vyMetersPerSecond - filteredVel.vyMetersPerSecond),
-              rawVel.omegaRadiansPerSecond);
+          new ChassisVelocities(
+              filteredVel.vx + VELOCITY_FILTER_ALPHA * (rawVel.vx - filteredVel.vx),
+              filteredVel.vy + VELOCITY_FILTER_ALPHA * (rawVel.vy - filteredVel.vy),
+              rawVel.omega);
     } else {
-      filteredVel = new ChassisSpeeds(0, 0, rawVel.omegaRadiansPerSecond);
+      filteredVel = new ChassisVelocities(0, 0, rawVel.omega);
     }
-    ChassisSpeeds fieldVel = filteredVel;
+    ChassisVelocities fieldVel = filteredVel;
 
     final double PHASE_DELAY_S = 0.03;
     Pose2d estimatedPose =
-        currentPose.exp(
+        currentPose.plus(
             new Twist2d(
-                robotRelVel.vxMetersPerSecond * PHASE_DELAY_S,
-                robotRelVel.vyMetersPerSecond * PHASE_DELAY_S,
-                robotRelVel.omegaRadiansPerSecond * PHASE_DELAY_S));
+                    robotRelVel.vx * PHASE_DELAY_S,
+                    robotRelVel.vy * PHASE_DELAY_S,
+                    robotRelVel.omega * PHASE_DELAY_S)
+                .exp());
 
     // --- Turret pose in field frame ---
     Pose2d turretPose = estimatedPose.transformBy(turretToRobot);
@@ -167,7 +164,7 @@ public class DynamicShootingCalculator {
       double timeOfFlight = getTOFMap().get(lookaheadDistance);
 
       // Propagate turret position and robot heading over timeOfFlight
-      double propagatedAngle = robotAngle + fieldVel.omegaRadiansPerSecond * timeOfFlight / 2.0;
+      double propagatedAngle = robotAngle + fieldVel.omega * timeOfFlight / 2.0;
 
       double rx_avg =
           turretToRobot.getX() * Math.cos(propagatedAngle)
@@ -175,14 +172,11 @@ public class DynamicShootingCalculator {
       double ry_avg =
           turretToRobot.getX() * Math.sin(propagatedAngle)
               + turretToRobot.getY() * Math.cos(propagatedAngle);
-      double velX = fieldVel.vxMetersPerSecond - fieldVel.omegaRadiansPerSecond * ry_avg;
-      double velY = fieldVel.vyMetersPerSecond + fieldVel.omegaRadiansPerSecond * rx_avg;
+      double velX = fieldVel.vx - fieldVel.omega * ry_avg;
+      double velY = fieldVel.vy + fieldVel.omega * rx_avg;
 
       double finalAngle =
-          robotAngle
-              + turretToRobot
-                  .getRotation()
-                  .getRadians(); // + fieldVel.omegaRadiansPerSecond * timeOfFlight;
+          robotAngle + turretToRobot.getRotation().getRadians(); // + fieldVel.omega * timeOfFlight;
 
       lookaheadPose =
           new Pose2d(
@@ -212,7 +206,7 @@ public class DynamicShootingCalculator {
       double uy = turretToTargetVec.getY() / distanceToTarget;
 
       double finalPropagatedAngle =
-          robotAngle + fieldVel.omegaRadiansPerSecond * getTOFMap().get(lookaheadDistance) / 2.0;
+          robotAngle + fieldVel.omega * getTOFMap().get(lookaheadDistance) / 2.0;
 
       double rx =
           turretToRobot.getX() * Math.cos(finalPropagatedAngle)
@@ -220,10 +214,9 @@ public class DynamicShootingCalculator {
       double ry =
           turretToRobot.getX() * Math.sin(finalPropagatedAngle)
               + turretToRobot.getY() * Math.cos(finalPropagatedAngle);
-      double velX = fieldVel.vxMetersPerSecond - fieldVel.omegaRadiansPerSecond * ry;
-      double velY = fieldVel.vyMetersPerSecond + fieldVel.omegaRadiansPerSecond * rx;
-      double angleVelocity =
-          (uy * velX - ux * velY) / distanceToTarget - fieldVel.omegaRadiansPerSecond;
+      double velX = fieldVel.vx - fieldVel.omega * ry;
+      double velY = fieldVel.vy + fieldVel.omega * rx;
+      double angleVelocity = (uy * velX - ux * velY) / distanceToTarget - fieldVel.omega;
 
       turretVelocity = RadiansPerSecond.of(angleVelocity);
     } else {
@@ -233,7 +226,11 @@ public class DynamicShootingCalculator {
     // --- Turret angle in robot frame at predicted pose ---
 
     turretAngle =
-        target.minus(lookaheadPose.getTranslation()).getAngle().minus(lookaheadPose.getRotation());
+        target
+            .minus(lookaheadPose.getTranslation())
+            .getAngle()
+            .get()
+            .minus(lookaheadPose.getRotation());
 
     lastTarget = target;
 

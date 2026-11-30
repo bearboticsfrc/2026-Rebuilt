@@ -1,8 +1,8 @@
 package frc.robot.bearlib.fms;
 
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import java.util.ArrayList;
 import java.util.List;
+import org.wpilib.driverstation.Alliance;
 
 /**
  * Handles the alliance color information for a team during a match. It supports setting and

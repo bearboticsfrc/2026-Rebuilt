@@ -4,13 +4,13 @@
 
 package edu.wpi.first.wpilibj2.command.button;
 
-import static edu.wpi.first.util.ErrorMessages.requireNonNullParam;
+import static org.wpilib.util.ErrorMessages.requireNonNullParam;
 
-import edu.wpi.first.math.filter.Debouncer;
-import edu.wpi.first.wpilibj.event.EventLoop;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import java.util.function.BooleanSupplier;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
+import org.wpilib.event.EventLoop;
+import org.wpilib.math.filter.Debouncer;
 
 /**
  * This class provides an easy way to link commands to conditions.
@@ -242,7 +242,7 @@ public class Trigger implements BooleanSupplier {
    * changes to `false`.
    *
    * <p>Doesn't re-start the command if it ends while the condition is still `true`. If the command
-   * should restart, see {@link edu.wpi.first.wpilibj2.command.RepeatCommand}.
+   * should restart, see {@link org.wpilib.command2.RepeatCommand}.
    *
    * @param command the command to start
    * @return this trigger, so calls can be chained
@@ -274,7 +274,7 @@ public class Trigger implements BooleanSupplier {
    * changes to `false`.
    *
    * <p>Doesn't re-start the command if it ends while the condition is still `true`. If the command
-   * should restart, see {@link edu.wpi.first.wpilibj2.command.RepeatCommand}.
+   * should restart, see {@link org.wpilib.command2.RepeatCommand}.
    *
    * @param commands the commands to start
    * @return this trigger, so calls can be chained
@@ -308,7 +308,7 @@ public class Trigger implements BooleanSupplier {
    * condition changes to `true`.
    *
    * <p>Doesn't re-start the command if it ends while the condition is still `false`. If the command
-   * should restart, see {@link edu.wpi.first.wpilibj2.command.RepeatCommand}.
+   * should restart, see {@link org.wpilib.command2.RepeatCommand}.
    *
    * @param command the command to start
    * @return this trigger, so calls can be chained
@@ -513,7 +513,7 @@ public class Trigger implements BooleanSupplier {
    * @return The debounced trigger (rising edges debounced only)
    */
   public Trigger debounce(double seconds) {
-    return debounce(seconds, Debouncer.DebounceType.kRising);
+    return debounce(seconds, Debouncer.DebounceType.RISING);
   }
 
   /**

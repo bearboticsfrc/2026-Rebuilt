@@ -4,28 +4,14 @@
 
 package frc.robot;
 
-import static edu.wpi.first.units.Units.MetersPerSecond;
-import static edu.wpi.first.units.Units.Radians;
-import static edu.wpi.first.units.Units.RadiansPerSecond;
-import static edu.wpi.first.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.MetersPerSecond;
+import static org.wpilib.units.Units.Radians;
+import static org.wpilib.units.Units.RadiansPerSecond;
+import static org.wpilib.units.Units.RotationsPerSecond;
 
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.pathplanner.lib.commands.PathPlannerAuto;
-import edu.wpi.first.epilogue.Epilogue;
-import edu.wpi.first.epilogue.Logged;
-import edu.wpi.first.epilogue.Logged.Importance;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.wpilibj.DataLogManager;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.TimedRobot;
-import edu.wpi.first.wpilibj.shuffleboard.Shuffleboard;
-import edu.wpi.first.wpilibj.smartdashboard.Field2d;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.auto.Auton;
 import frc.robot.bearlib.fms.AllianceColor;
 import frc.robot.bearlib.fms.AllianceReadyListener;
@@ -54,6 +40,20 @@ import frc.robot.vision.VisionSystem;
 import java.util.Arrays;
 import java.util.function.Supplier;
 import lombok.Getter;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.DriverStation;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.epilogue.Epilogue;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.epilogue.Logged.Importance;
+import org.wpilib.framework.TimedRobot;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.smartdashboard.Field2d;
+import org.wpilib.system.DataLogManager;
+import org.wpilib.telemetry.Telemetry;
 
 public class Robot extends TimedRobot implements AllianceReadyListener {
 
@@ -155,7 +155,7 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
             false,
             drivetrain,
             () -> turret.getPositionDegrees(),
-            () -> drivetrain.getState().Speeds.omegaRadiansPerSecond);
+            () -> drivetrain.getState().Velocity.omega);
 
     System.out.println("All subsystems Initialized");
 
@@ -176,16 +176,11 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
     configureDefaultCommands();
 
     AllianceColor.addListener(this);
-
-    DriverStation.silenceJoystickConnectionWarning(true);
   }
 
   //
   // INITIALIZATION AND CONFIG.
   //
-
-  @Override
-  public void robotInit() {}
 
   @Override
   public void disabledInit() {}
@@ -201,7 +196,7 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
   }
 
   @Override
-  public void testInit() {
+  public void utilityInit() {
     CommandScheduler.getInstance().cancelAll();
 
     turret.removeDefaultCommand();
@@ -217,12 +212,10 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
   }
 
   public void setupSmartDashboardData() {
-    SmartDashboard.putData("Field2d", field2d);
+    Telemetry.log("Field2d", field2d);
   }
 
   public void configureLogging() {
-    Shuffleboard.stopRecording();
-
     DataLogManager.start("", "", 0.1);
     DriverStation.startDataLog(DataLogManager.getLog());
 
@@ -273,7 +266,7 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
   }
 
   @Override
-  public void testExit() {
+  public void utilityExit() {
     configureDefaultCommands();
   }
 
@@ -283,7 +276,7 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
 
   @Override
   public void robotPeriodic() {
-    DriverStation.getAlliance().ifPresent(AllianceColor::setAllianceColor);
+    MatchState.getAlliance().ifPresent(AllianceColor::setAllianceColor);
     drivetrain.updatePoses();
     CommandScheduler.getInstance().run();
     DynamicShootingCalculator.getInstance().clearLaunchingParameters();
@@ -343,7 +336,7 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
 
   @Logged
   public double getMatchTime() {
-    return DriverStation.getMatchTime();
+    return MatchState.getMatchTime();
   }
 
   public boolean getTuningMode() {

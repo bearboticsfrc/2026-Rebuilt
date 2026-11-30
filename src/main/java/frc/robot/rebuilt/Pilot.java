@@ -1,14 +1,13 @@
 package frc.robot.rebuilt;
 
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.RobotState;
+import org.wpilib.command2.button.CommandGamepad;
+import org.wpilib.command2.button.Trigger;
 
 /** Class used for cleaner pilot controller reference and abstraction. */
 public class Pilot {
 
-  private static final CommandXboxController pilot =
-      new CommandXboxController(0); // driver controller
+  private static final CommandGamepad pilot = new CommandGamepad(0); // driver controller
   private static final RobotState robotState = RobotState.getInstance();
 
   /** Returns a trigger to shoot based on driver input and field restrictions. */

@@ -1,11 +1,5 @@
 package frc.robot.test;
 
-import edu.wpi.first.networktables.BooleanEntry;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.networktables.StringEntry;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.subsystems.drive.CommandSwerveDrivetrain;
 import frc.robot.subsystems.intake.Rollers;
 import frc.robot.subsystems.intake.Slider;
@@ -17,12 +11,18 @@ import frc.robot.subsystems.turret.Turret;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.button.Trigger;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.networktables.BooleanEntry;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StringEntry;
 
 public class SelfTest {
 
   private final Map<String, SelfTestable> registry = new LinkedHashMap<>();
 
-  private final Trigger inTestMode = new Trigger(DriverStation::isTest);
+  private final Trigger inTestMode = new Trigger(RobotState::isUtility);
 
   private final Rollers rollers;
   private final Flywheel flywheel;
@@ -99,11 +99,10 @@ public class SelfTest {
                       ? testable.selfTestFast().finallyDo(() -> runTestEntry.set(false))
                       : testable
                           .selfTestSlow()
-                          .finallyDo(
-                              () -> {
-                                System.out.println("setting test entry to false.");
-                                runTestEntry.set(false);
-                              });
+                          .finallyDo(() -> {
+                            System.out.println("setting test entry to false.");
+                            runTestEntry.set(false);
+                          });
                 },
                 Set.of()));
   }

@@ -1,6 +1,6 @@
 package frc.robot.test;
 
-import edu.wpi.first.wpilibj2.command.Command;
+import org.wpilib.command2.Command;
 
 public interface SelfTestable {
 

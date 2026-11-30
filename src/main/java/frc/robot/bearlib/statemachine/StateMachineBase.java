@@ -1,14 +1,14 @@
 package frc.robot.bearlib.statemachine;
 
-import edu.wpi.first.wpilibj.RobotState;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.command2.button.Trigger;
+import org.wpilib.driverstation.RobotState;
 
 /**
  * Base class for state machine, for a singular subsystem or mechanism. States are a representations
@@ -194,11 +194,10 @@ public class StateMachineBase extends SubsystemBase {
     if (target == null) {
       throw new IllegalArgumentException(getName() + ": unknown state '" + name + "'");
     }
-    return Commands.runOnce(
-        () -> {
-          previous = current;
-          current = target;
-        });
+    return Commands.runOnce(() -> {
+      previous = current;
+      current = target;
+    });
   }
 
   /** Resets to inital state. */

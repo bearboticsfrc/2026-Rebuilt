@@ -1,6 +1,6 @@
 package frc.robot.bearlib.fms;
 
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import org.wpilib.driverstation.Alliance;
 
 /**
  * Interface for listening to updates about the alliance color during a match. Classes implementing

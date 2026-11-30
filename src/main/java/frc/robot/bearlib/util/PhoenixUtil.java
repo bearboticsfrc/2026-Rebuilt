@@ -1,8 +1,8 @@
 package frc.robot.bearlib.util;
 
 import com.ctre.phoenix6.StatusCode;
-import edu.wpi.first.wpilibj.DriverStation;
 import java.util.function.Supplier;
+import org.wpilib.driverstation.DriverStationErrors;
 
 public class PhoenixUtil {
 
@@ -19,7 +19,7 @@ public class PhoenixUtil {
       if (status.isOK()) break;
     }
     if (!status.isOK()) {
-      DriverStation.reportError("ERROR Configuring " + name + " motor: " + status, false);
+      DriverStationErrors.reportError("ERROR Configuring " + name + " motor: " + status, false);
     }
   }
 }

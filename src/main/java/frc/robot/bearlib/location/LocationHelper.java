@@ -1,8 +1,8 @@
 package frc.robot.bearlib.location;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 
 /**
  * A utility class providing static methods for geometric calculations related to robot positioning
@@ -29,6 +29,6 @@ public class LocationHelper {
    * @return A Rotation2d representing the angle from the starting pose to the target point.
    */
   public static Rotation2d getRotationToTranslation(Pose2d fromPose, Translation2d translation) {
-    return translation.minus(fromPose.getTranslation()).getAngle();
+    return translation.minus(fromPose.getTranslation()).getAngle().get();
   }
 }
