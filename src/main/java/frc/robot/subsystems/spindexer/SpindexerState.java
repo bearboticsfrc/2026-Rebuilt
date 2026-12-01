@@ -1,5 +1,6 @@
 package frc.robot.subsystems.spindexer;
 
+import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.bearlib.statemachine.State;
 import frc.robot.bearlib.statemachine.StateMachineBase;
 import frc.robot.rebuilt.Copilot;
@@ -12,7 +13,10 @@ public class SpindexerState extends StateMachineBase {
 
     State idle = new State("Idle", () -> kicker.stop().alongWith(spindexer.stop()));
 
-    State run = new State("Run", () -> kicker.run().alongWith(spindexer.run()));
+    State run =
+        new State(
+            "Run",
+            () -> Commands.waitSeconds(0.3).andThen(kicker.run().alongWith(spindexer.run())));
 
     State spindexerReverse = new State("Spindex Rev", () -> spindexer.reverse());
 

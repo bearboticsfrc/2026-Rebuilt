@@ -80,6 +80,8 @@ public class DynamicShootingCalculator {
 
     flywheelSpeedMap.put(1.5, 1900.0);
     flywheelSpeedMap.put(2.0, 2200.0);
+    flywheelSpeedMap.put(2.5, 2400.0);
+    flywheelSpeedMap.put(3.0, 2650.0);
 
     hoodAngleMap.put(4.2, 0.0);
 
