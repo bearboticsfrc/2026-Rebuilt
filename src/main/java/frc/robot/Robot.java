@@ -8,13 +8,12 @@ import static org.wpilib.units.Units.MetersPerSecond;
 import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
 import static org.wpilib.units.Units.RotationsPerSecond;
+import static org.wpilib.units.Units.Seconds;
 
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
-import com.pathplanner.lib.commands.PathPlannerAuto;
 import frc.robot.auto.Auton;
 import frc.robot.bearlib.fms.AllianceColor;
-import frc.robot.bearlib.fms.AllianceReadyListener;
 import frc.robot.bearlib.util.AllianceFlipUtil;
 import frc.robot.bearlib.util.TunableNumber;
 import frc.robot.rebuilt.HubTracker;
@@ -40,22 +39,26 @@ import frc.robot.vision.VisionSystem;
 import java.util.Arrays;
 import java.util.function.Supplier;
 import lombok.Getter;
+import lombok.Setter;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
-import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.DriverStation;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.epilogue.Epilogue;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.epilogue.Logged.Importance;
-import org.wpilib.framework.TimedRobot;
+import org.wpilib.framework.OpModeRobot;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.smartdashboard.Field2d;
 import org.wpilib.system.DataLogManager;
 import org.wpilib.telemetry.Telemetry;
 
-public class Robot extends TimedRobot implements AllianceReadyListener {
+/**
+ * Robot container. Uses WPILib's OpModeRobot: autonomous, teleop and utility behavior live in the
+ * annotated OpModes in {@code frc.robot.opmodes}, which the driver station lists for selection.
+ */
+public class Robot extends OpModeRobot {
 
   private static Robot instance = null;
 
@@ -71,7 +74,7 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
 
   @Logged private final Rollers rollers;
 
-  @Logged private final Slider slider;
+  @Logged @Getter private final Slider slider;
 
   @Logged private final Spindexer spindexer;
 
@@ -106,11 +109,10 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
   @Logged
   private final TunableNumber rotations = new TunableNumber("ROTS", 0.0, () -> getTuningMode());
 
-  private final Auton auton;
-
-  private Command introspectedAutoCommand;
+  @Getter private final Auton auton;
 
   @Logged(name = "Auto Start Pose", importance = Importance.CRITICAL)
+  @Setter
   private Pose2d autoStartPose;
 
   private double MaxSpeed =
@@ -169,47 +171,18 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
 
     hoodState = new HoodState(hood, rotations);
 
-    auton = new Auton(flywheelState, spindexerState, intakeState, hoodState);
+    auton =
+        new Auton(
+            drivetrain, flywheelState, spindexerState, intakeState, hoodState, this::getTuningMode);
 
     configureLogging();
     selfTest.bindTriggers();
     configureDefaultCommands();
-
-    AllianceColor.addListener(this);
   }
 
   //
   // INITIALIZATION AND CONFIG.
   //
-
-  @Override
-  public void disabledInit() {}
-
-  @Override
-  public void teleopInit() {
-
-    CommandScheduler.getInstance().cancelAll();
-
-    if (auton.getAutonomousCommand() != null) {
-      auton.getAutonomousCommand().cancel();
-    }
-  }
-
-  @Override
-  public void utilityInit() {
-    CommandScheduler.getInstance().cancelAll();
-
-    turret.removeDefaultCommand();
-  }
-
-  @Override
-  public void autonomousInit() {
-    CommandScheduler.getInstance().schedule(slider.calibrateZero().andThen(slider.retract()));
-
-    if (auton.getAutonomousCommand() != null) {
-      CommandScheduler.getInstance().schedule(auton.getAutonomousCommand());
-    }
-  }
 
   public void setupSmartDashboardData() {
     Telemetry.log("Field2d", field2d);
@@ -221,7 +194,13 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
 
     Epilogue.configure(config -> config.minimumImportance = this.MINIMUM_IMPORTANCE);
 
-    Epilogue.bind(this);
+    // Epilogue.bind() only accepts TimedRobot; on OpModeRobot run the generated logger ourselves.
+    var epilogueConfig = Epilogue.getConfig();
+    double loggingPeriod =
+        epilogueConfig.loggingPeriod != null
+            ? epilogueConfig.loggingPeriod.in(Seconds)
+            : getPeriod();
+    addPeriodic(() -> Epilogue.update(this), loggingPeriod);
   }
 
   public void configureDefaultCommands() {
@@ -248,28 +227,6 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
     turret.setDefaultCommand(getTurretCommand());
   }
 
-  private boolean initialPoseSet = false;
-
-  @Override
-  public void updateAlliance(Alliance alliance) {
-    if (!initialPoseSet) {
-      Command firstAuto = auton.getAutoChooser().getSelected();
-      if (firstAuto instanceof PathPlannerAuto) {
-        System.out.println("FirstAuto: " + firstAuto.getName());
-        drivetrain.resetPose(
-            AllianceFlipUtil.apply(((PathPlannerAuto) firstAuto).getStartingPose()));
-        initialPoseSet = true;
-      } else {
-        System.out.println("Firstauto is not a PathPlannerAuto:" + firstAuto.getName());
-      }
-    }
-  }
-
-  @Override
-  public void utilityExit() {
-    configureDefaultCommands();
-  }
-
   //
   // PERIODIC
   //
@@ -280,20 +237,9 @@ public class Robot extends TimedRobot implements AllianceReadyListener {
     drivetrain.updatePoses();
     CommandScheduler.getInstance().run();
     DynamicShootingCalculator.getInstance().clearLaunchingParameters();
-  }
-
-  @Override
-  public void disabledPeriodic() {
-    Command selectedAutoCommand = auton.getAutoChooser().getSelected();
-
-    if (introspectedAutoCommand != selectedAutoCommand
-        && selectedAutoCommand instanceof PathPlannerAuto) {
-      autoStartPose =
-          AllianceFlipUtil.apply(((PathPlannerAuto) selectedAutoCommand).getStartingPose());
-      introspectedAutoCommand = selectedAutoCommand;
-      drivetrain.resetPose(autoStartPose);
-      System.out.println("Setting autostartpose.........................");
-    }
+    field2d.setRobotPose(drivetrain.getPose());
+    auton.updateTunables();
+    setupSmartDashboardData();
   }
 
   //

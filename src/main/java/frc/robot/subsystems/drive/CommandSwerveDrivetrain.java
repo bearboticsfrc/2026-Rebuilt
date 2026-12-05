@@ -6,10 +6,6 @@ import com.ctre.phoenix6.Utils;
 import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveRequest;
-import com.pathplanner.lib.auto.AutoBuilder;
-import com.pathplanner.lib.config.PIDConstants;
-import com.pathplanner.lib.config.RobotConfig;
-import com.pathplanner.lib.controllers.PPHolonomicDriveController;
 import frc.robot.RobotState;
 import frc.robot.rebuilt.Field;
 import frc.robot.subsystems.drive.TunerConstants.TunerSwerveDrivetrain;
@@ -18,7 +14,6 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.Subsystem;
 import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.math.geometry.Pose2d;
@@ -52,7 +47,7 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
   /* Keep track if we've ever applied the operator perspective before or not */
   private boolean m_hasAppliedOperatorPerspective = false;
 
-  /** Swerve request to apply during robot-centric path following */
+  /** Swerve request to apply during robot-centric (BLine) path following */
   private final SwerveRequest.ApplyRobotVelocity m_pathApplyRobotSpeeds =
       new SwerveRequest.ApplyRobotVelocity();
 
@@ -130,7 +125,6 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     if (Utils.isSimulation()) {
       startSimThread();
     }
-    configureAutoBuilder();
     setStateStdDevs(STD_DEVS);
   }
 
@@ -164,7 +158,6 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     if (Utils.isSimulation()) {
       startSimThread();
     }
-    configureAutoBuilder();
     setStateStdDevs(STD_DEVS);
   }
 
@@ -173,35 +166,21 @@ public class CommandSwerveDrivetrain extends TunerSwerveDrivetrain implements Su
     super.resetPose(newPose);
   }
 
-  /** Pathplanner Autobuilder. */
-  private void configureAutoBuilder() {
-    try {
-      var config = RobotConfig.fromGUISettings();
-      AutoBuilder.configure(
-          () -> getState().Pose, // Supplier of current robot pose
-          this::resetPose, // Consumer for seeding pose against auto
-          () -> getState().Velocity, // Supplier of current robot speeds
-          // Consumer of ChassisVelocities and feedforwards to drive the robot
-          (speeds, feedforwards) ->
-              setControl(
-                  m_pathApplyRobotSpeeds
-                      .withVelocity(speeds)
-                      .withWheelForceFeedforwardsX(feedforwards.robotRelativeForcesXNewtons())
-                      .withWheelForceFeedforwardsY(feedforwards.robotRelativeForcesYNewtons())),
-          new PPHolonomicDriveController(
-              // PID constants for translation
-              new PIDConstants(10, 0, 0),
-              // PID constants for rotation
-              new PIDConstants(7, 0, 0)),
-          config,
-          // Assume the path needs to be flipped for Red vs Blue, this is normally the case
-          () -> MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED,
-          this // Subsystem for requirements
-          );
-    } catch (Exception ex) {
-      DriverStationErrors.reportError(
-          "Failed to load PathPlanner config and configure AutoBuilder", ex.getStackTrace());
-    }
+  /**
+   * Measured robot-relative chassis velocity (m/s, rad/s). CTRE's {@code SwerveDriveState.Velocity}
+   * is robot-relative. Used as BLine's velocity feedback.
+   */
+  public ChassisVelocities getRobotRelativeVelocity() {
+    return getState().Velocity;
+  }
+
+  /**
+   * Drives with a robot-relative chassis velocity request. This is BLine's output consumer; the
+   * request is also logged so it can be compared against the measured velocity.
+   */
+  public void driveRobotRelative(ChassisVelocities velocity) {
+    Telemetry.log("Drivetrain/PathCommandedVelocity", velocity);
+    setControl(m_pathApplyRobotSpeeds.withVelocity(velocity));
   }
 
   /**

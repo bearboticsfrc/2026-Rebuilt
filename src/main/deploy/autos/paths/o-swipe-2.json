@@ -1,0 +1,134 @@
+{
+  "path_elements": [
+    {
+      "type": "waypoint",
+      "translation_target": {
+        "x_meters": 3.3145,
+        "y_meters": 0.6127,
+        "intermediate_handoff_radius_meters": 0.45
+      },
+      "rotation_target": {
+        "rotation_radians": 0.0,
+        "profiled_rotation": false
+      }
+    },
+    {
+      "type": "event_trigger",
+      "t_ratio": 0.3025,
+      "lib_key": "INTAKE"
+    },
+    {
+      "type": "translation",
+      "x_meters": 6.4507,
+      "y_meters": 0.7392,
+      "intermediate_handoff_radius_meters": 0.45
+    },
+    {
+      "type": "translation",
+      "x_meters": 7.5857,
+      "y_meters": 1.2692,
+      "intermediate_handoff_radius_meters": 0.35
+    },
+    {
+      "type": "rotation",
+      "rotation_radians": 1.55968,
+      "t_ratio": 0.9178,
+      "profiled_rotation": true
+    },
+    {
+      "type": "translation",
+      "x_meters": 7.5529,
+      "y_meters": 2.74917,
+      "intermediate_handoff_radius_meters": 0.45
+    },
+    {
+      "type": "translation",
+      "x_meters": 7.4038,
+      "y_meters": 3.9487,
+      "intermediate_handoff_radius_meters": 0.45
+    },
+    {
+      "type": "translation",
+      "x_meters": 7.5582,
+      "y_meters": 2.5048,
+      "intermediate_handoff_radius_meters": 0.45
+    },
+    {
+      "type": "translation",
+      "x_meters": 7.6258,
+      "y_meters": 1.742,
+      "intermediate_handoff_radius_meters": 0.45
+    },
+    {
+      "type": "translation",
+      "x_meters": 7.2996,
+      "y_meters": 0.7809,
+      "intermediate_handoff_radius_meters": 0.45
+    },
+    {
+      "type": "translation",
+      "x_meters": 5.8671,
+      "y_meters": 0.5683,
+      "intermediate_handoff_radius_meters": 0.45
+    },
+    {
+      "type": "waypoint",
+      "translation_target": {
+        "x_meters": 3.3145,
+        "y_meters": 0.6127,
+        "intermediate_handoff_radius_meters": 0.45
+      },
+      "rotation_target": {
+        "rotation_radians": 0.0,
+        "profiled_rotation": true
+      }
+    }
+  ],
+  "tank_drive_direction": "forward",
+  "constraints": {
+    "max_velocity_meters_per_sec": [
+      {
+        "value": 2.0,
+        "start_ordinal": 0,
+        "end_ordinal": 3
+      },
+      {
+        "value": 2.0,
+        "start_ordinal": 4,
+        "end_ordinal": 4
+      },
+      {
+        "value": 2.0,
+        "start_ordinal": 5,
+        "end_ordinal": 8
+      },
+      {
+        "value": 2.3,
+        "start_ordinal": 9,
+        "end_ordinal": 9
+      }
+    ],
+    "max_acceleration_meters_per_sec2": [
+      {
+        "value": 4.0,
+        "start_ordinal": 0,
+        "end_ordinal": 3
+      },
+      {
+        "value": 2.0,
+        "start_ordinal": 4,
+        "end_ordinal": 4
+      },
+      {
+        "value": 4.0,
+        "start_ordinal": 5,
+        "end_ordinal": 8
+      },
+      {
+        "value": 3.0,
+        "start_ordinal": 9,
+        "end_ordinal": 9
+      }
+    ]
+  }
+}
